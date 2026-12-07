@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xiang Xiang 3D – Học viện HSK</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#101a2a;font-family:Arial,sans-serif}
+  canvas{display:block}
+  #hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+  #brand{position:absolute;top:18px;left:20px;padding:10px 14px;border:1px solid #ffffff45;
+    border-radius:14px;background:#10243acc;backdrop-filter:blur(8px);font-weight:700;letter-spacing:.4px}
+  #help{position:absolute;left:20px;bottom:20px;padding:12px 15px;border-radius:14px;
+    background:#10243acc;border:1px solid #ffffff35;font-size:13px;line-height:1.7}
+  #crosshair{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:1px solid #fff;border-radius:50%;box-shadow:0 0 5px #000}
+  #prompt{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);padding:12px 18px;
+    border-radius:12px;background:#13253be8;border:1px solid #f6d58c;color:#fff;display:none;font-size:15px}
+  #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#081629cc,#081629eF);color:#fff;z-index:5}
+  #panel{max-width:520px;margin:20px;padding:30px;border:1px solid #ffffff40;border-radius:22px;
+    background:linear-gradient(145deg,#203c5b,#102238);text-align:center;box-shadow:0 20px 70px #0008}
+  #panel h1{margin:0 0 8px;font-size:32px;color:#ffe2a1}
+  #panel p{line-height:1.6;color:#e5edf6}
+  button{border:0;border-radius:12px;padding:13px 22px;background:#e8b85e;color:#2b1b08;
+    font-weight:700;font-size:15px;cursor:pointer}
+  #toast{position:absolute;top:84px;left:50%;transform:translateX(-50%);padding:10px 16px;
+    background:#13253be8;border:1px solid #f6d58c;border-radius:12px;display:none}
+  #footer{position:absolute;right:20px;bottom:20px;color:#dce8f5aa;font-size:12px}
+  #mobileControls{display:none;position:absolute;inset:0;pointer-events:none}
+  #pad{position:absolute;left:18px;bottom:22px;width:150px;height:142px;pointer-events:auto}
+  .padbtn{position:absolute;width:48px;height:48px;border-radius:14px;background:#17324dcc;border:1px solid #ffffff70;color:white;font-size:20px;font-weight:bold;touch-action:none}
+  #up{left:51px;top:0} #down{left:51px;bottom:0} #left{left:0;top:47px} #right{right:0;top:47px}
+  #run{position:absolute;right:22px;bottom:26px;width:68px;height:68px;border-radius:50%;pointer-events:auto;background:#b47735dd;color:white;border:1px solid #ffe0a0;touch-action:none}
+  #use{position:absolute;right:22px;bottom:110px;width:68px;height:52px;border-radius:14px;pointer-events:auto;background:#8d2935ee;color:white;border:1px solid #ffe0a0;touch-action:none}
+  @media (pointer:coarse){#mobileControls{display:block}#help{display:none}#footer{display:none}#brand{top:10px;left:10px;font-size:12px}#prompt{bottom:190px;font-size:13px}}
+</style>
+</head>
+<body>
+<div id="start">
+  <div id="panel">
+    <h1>香香 · XIANG XIANG</h1>
+    <h2>HỌC VIỆN TIẾNG TRUNG 3D</h2>
+    <p>Chào mừng bạn đến với quảng trường trung tâm. Khám phá 9 cánh cổng HSK và bước vào hành trình chinh phục tiếng Trung.</p>
+    <p><b>W A S D</b> di chuyển · <b>Chuột</b> nhìn xung quanh · <b>Shift</b> chạy · <b>E</b> tương tác</p>
+    <button id="enter">BẮT ĐẦU KHÁM PHÁ</button>
+    <p style="font-size:12px;color:#b8c8d9">Máy tính: dùng chuột và bàn phím. Nhấn ESC để mở khóa chuột.</p>
+  </div>
+</div>
+<div id="hud">
+  <div id="brand">香香 XIANG XIANG <span style="color:#f6d58c">| HSK WORLD</span></div>
+  <div id="crosshair"></div>
+  <div id="help"><b>ĐIỀU KHIỂN</b><br>W A S D – Di chuyển<br>Chuột – Quan sát<br>Shift – Chạy nhanh<br>E – Tương tác với cổng</div>
+  <div id="prompt">Nhấn E để khám phá</div>
+  <div id="toast"></div>
+  <div id="footer">BẢN THỬ NGHIỆM 01 · XIANG XIANG 3D</div>
+  <div id="mobileControls">
+    <div id="pad">
+      <button class="padbtn" id="up">▲</button><button class="padbtn" id="down">▼</button>
+      <button class="padbtn" id="left">◀</button><button class="padbtn" id="right">▶</button>
+    </div>
+    <button id="use">E · VÀO</button><button id="run">CHẠY</button>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bc6dc);
+scene.fog = new THREE.Fog(0x9bc6dc, 24, 85);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 150);
+camera.position.set(0, 1.7, 13);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xdff3ff,0x7a5538,2.0));
+const sun = new THREE.DirectionalLight(0xffe4b5,3.2);
+sun.position.set(-12,22,12); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048); scene.add(sun);
+
+const mats = {
+  ground:new THREE.MeshStandardMaterial({color:0xd8c7a0,roughness:0.95}),
+  stone:new THREE.MeshStandardMaterial({color:0xb9b4a8,roughness:0.9}),
+  red:new THREE.MeshStandardMaterial({color:0x9e2630,roughness:0.65}),
+  darkRed:new THREE.MeshStandardMaterial({color:0x651d28,roughness:0.7}),
+  gold:new THREE.MeshStandardMaterial({color:0xf4c76a,metalness:0.35,roughness:0.4}),
+  roof:new THREE.MeshStandardMaterial({color:0x263e50,roughness:0.75}),
+  wood:new THREE.MeshStandardMaterial({color:0x70432c,roughness:0.8}),
+  leaf:new THREE.MeshStandardMaterial({color:0x397b55,roughness:0.9}),
+  cream:new THREE.MeshStandardMaterial({color:0xffe9bd,roughness:0.8})
+};
+function box(w,h,d,mat,x,y,z, parent=scene){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function cylinder(rt,rb,h,mat,x,y,z, parent=scene, sides=12){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,sides),mat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function roof(x,z,w=7,d=4,y=5){
+  // Layered stylized Chinese roof with raised eaves
+  const base=box(w,0.35,d,mats.roof,x,y,z);
+  const top= new THREE.Mesh(new THREE.ConeGeometry(w*0.72,1.6,4),mats.darkRed);
+  top.rotation.y=Math.PI/4; top.scale.set(1.35,0.55,d/w); top.position.set(x,y+0.8,z);top.castShadow=true;scene.add(top);
+  for(const sx of [-1,1]) for(const sz of [-1,1]){
+    const e=box(0.45,0.25,0.45,mats.gold,x+sx*w/2,y+0.1,z+sz*d/2);
+  }
+}
+function pavilion(x,z,w=8,d=5){
+  box(w,0.45,d,mats.red,x,2.6,z);
+  for(const sx of [-1,1]) for(const sz of [-1,1]){
+    cylinder(0.22,0.25,4,mats.red,x+sx*(w/2-0.45),0.55,z+sz*(d/2-0.45));
+    cylinder(0.25,0.25,0.18,mats.gold,x+sx*(w/2-0.45),2.6,z+sz*(d/2-0.45));
+  }
+  roof(x,z,w+1,d+1,4.8);
+  box(w-1,0.12,d-1,mats.wood,x,0.18,z);
+}
+function tree(x,z,s=1){
+  cylinder(0.18*s,0.28*s,2*s,mats.wood,x,1*s,z);
+  const a=cylinder(0.1*s,1.15*s,2.1*s,mats.leaf,x,2.5*s,z);
+  const b=new THREE.Mesh(new THREE.SphereGeometry(0.85*s,12,10),mats.leaf);
+  b.position.set(x,3.1*s,z);b.castShadow=true;scene.add(b);
+}
+function lantern(x,y,z){
+  cylinder(0.07,0.07,0.18,mats.gold,x,y+0.55,z);
+  const l=box(0.55,0.65,0.55,mats.red,x,y,z);
+  box(0.58,0.08,0.58,mats.gold,x,y+0.37,z);
+  box(0.58,0.08,0.58,mats.gold,x,y-0.37,z);
+  cylinder(0.025,0.025,0.45,mats.gold,x,y-0.9,z);
+  const light=new THREE.PointLight(0xffb34f,0.7,7);light.position.set(x,y,z);scene.add(light);
+}
+function sign(text,x,y,z){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#681e2a';ctx.fillRect(0,0,512,256);
+  ctx.strokeStyle='#f5cc78';ctx.lineWidth=14;ctx.strokeRect(12,12,488,232);
+  ctx.fillStyle='#ffe5a6';ctx.font='bold 86px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,128);
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(2.5,1.25),new THREE.MeshBasicMaterial({map:tex}));
+  mesh.position.set(x,y,z);scene.add(mesh);
+}
+
+// Plaza floor and circular pattern
+box(100,0.5,100,mats.ground,0,-0.3,0);
+const circle=new THREE.Mesh(new THREE.CylinderGeometry(8,8,0.12,64),mats.stone);
+circle.position.set(0,0.02,0);scene.add(circle);
+const inner=new THREE.Mesh(new THREE.CylinderGeometry(5.8,5.8,0.14,64),mats.ground);
+inner.position.set(0,0.1,0);scene.add(inner);
+for(let i=0;i<24;i++){
+  const a=i*Math.PI*2/24;
+  const p=box(0.16,0.04,1.2,mats.gold,Math.cos(a)*6.8,0.19,Math.sin(a)*6.8);
+  p.rotation.y=-a;
+}
+
+// Central academy pavilion
+pavilion(0,-17,13,8);
+sign('香香学苑',0,4.0,-12.8);
+
+// Nine HSK gates in a broad arc ahead
+const gates=[];
+const gateColors=[0xc94b43,0xd18b38,0x4c8c72,0x467da4,0x8062a8,0xb45d82,0x4c8b9a,0x9a7546,0x8b3947];
+for(let i=0;i<9;i++){
+  const x=(i-4)*5.2, z=-34-Math.abs(i-4)*1.1;
+  const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+  const col=new THREE.MeshStandardMaterial({color:gateColors[i],roughness:0.55});
+  box(3.35,0.35,0.7,mats.darkRed,0,3.15,0,group);
+  box(0.42,4.2,0.55,mats.red,-1.45,1.95,0,group);
+  box(0.42,4.2,0.55,mats.red,1.45,1.95,0,group);
+  box(2.8,0.22,0.65,mats.gold,0,3.65,0,group);
+  box(2.2,2.5,0.18,col,0,1.65,-0.12,group);
+  // glowing doorway frame
+  const glowMat=new THREE.MeshStandardMaterial({color:gateColors[i],emissive:gateColors[i],emissiveIntensity:0.55});
+  box(0.09,2.7,0.08,glowMat,-1.08,1.55,0.03,group);
+  box(0.09,2.7,0.08,glowMat,1.08,1.55,0.03,group);
+  box(2.25,0.09,0.08,glowMat,0,2.88,0.03,group);
+  sign('HSK '+(i+1),x,4.55,z+0.4);
+  // gold orb above gate
+  const orb=new THREE.Mesh(new THREE.SphereGeometry(0.22,16,12),mats.gold);
+  orb.position.set(0,4.15,0);group.add(orb);
+  gates.push({group,index:i+1,center:new THREE.Vector3(x,1.5,z)});
+}
+
+// Side pavilions, walls, trees, lanterns
+pavilion(-24,-17,7,5); pavilion(24,-17,7,5);
+for(let z=-6;z>-48;z-=8){tree(-31,z,0.85);tree(31,z,0.85);}
+for(let x=-25;x<=25;x+=10){lantern(x,2,-7);lantern(x,2,-26);}
+for(let x=-38;x<=38;x+=4){
+  box(3.8,1.3,0.5,mats.stone,x,0.35,-53);
+}
+for(let x=-38;x<=38;x+=4){
+  box(3.8,1.3,0.5,mats.stone,x,0.35,8);
+}
+for(let i=0;i<12;i++){
+  const x=-26+i*4.7;
+  tree(x,5,0.55);
+}
+
+// Decorative floating particles
+const particles=new THREE.Group();scene.add(particles);
+for(let i=0;i<90;i++){
+  const p=new THREE.Mesh(new THREE.SphereGeometry(0.035,6,6),new THREE.MeshBasicMaterial({color:0xffe2a0}));
+  p.position.set((Math.random()-0.5)*65,Math.random()*7-0.2,-Math.random()*48);
+  particles.add(p);
+}
+
+const start=document.getElementById('start');
+const prompt=document.getElementById('prompt');
+const toast=document.getElementById('toast');
+let locked=false,yaw=0,pitch=0;
+const keys={};
+const raycaster=new THREE.Raycaster();
+let nearest=null;
+const blocker=new THREE.Mesh(new THREE.BoxGeometry(100,4,0.5),new THREE.MeshBasicMaterial({visible:false}));
+blocker.position.set(0,2,-53);scene.add(blocker);
+
+const isTouchDevice = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+document.getElementById('enter').addEventListener('click',()=>{
+  if(isTouchDevice){start.style.display='none';showToast('Vuốt màn hình để nhìn · Dùng các nút để di chuyển');}
+  else renderer.domElement.requestPointerLock();
+});
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===renderer.domElement;
+  if(!isTouchDevice) start.style.display=locked?'none':'grid';
+});
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;
+  yaw-=e.movementX*0.0022;
+  pitch-=e.movementY*0.0022;
+  pitch=Math.max(-1.35,Math.min(1.35,pitch));
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+});
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='KeyE' && nearest){
+    showToast('Bạn đã chọn phòng HSK '+nearest.index+' · Khu học tập sẽ được mở ở phiên bản tiếp theo.');
+  }
+});
+document.addEventListener('keyup',e=>keys[e.code]=false);
+
+if(isTouchDevice){
+  const bindHold=(id,code)=>{
+    const el=document.getElementById(id);
+    const down=e=>{e.preventDefault();keys[code]=true;};
+    const up=e=>{e.preventDefault();keys[code]=false;};
+    el.addEventListener('touchstart',down,{passive:false});
+    el.addEventListener('touchend',up,{passive:false});
+    el.addEventListener('touchcancel',up,{passive:false});
+  };
+  bindHold('up','KeyW');bindHold('down','KeyS');bindHold('left','KeyA');bindHold('right','KeyD');bindHold('run','ShiftLeft');
+  document.getElementById('use').addEventListener('touchstart',e=>{
+    e.preventDefault();if(nearest)showToast('Bạn đã chọn phòng HSK '+nearest.index+' · Khu học tập sẽ được mở ở phiên bản tiếp theo.');
+  },{passive:false});
+  let lookTouch=null;
+  renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===1)lookTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+  renderer.domElement.addEventListener('touchmove',e=>{
+    if(!lookTouch||e.touches.length!==1)return;
+    const t=e.touches[0],dx=t.clientX-lookTouch.x,dy=t.clientY-lookTouch.y;
+    yaw-=dx*0.004;pitch-=dy*0.004;pitch=Math.max(-1.35,Math.min(1.35,pitch));
+    camera.rotation.set(pitch,yaw,0,'YXZ');lookTouch={x:t.clientX,y:t.clientY};
+  },{passive:true});
+  renderer.domElement.addEventListener('touchend',()=>lookTouch=null,{passive:true});
+}
+function showToast(msg){
+  toast.textContent=msg;toast.style.display='block';
+  clearTimeout(showToast.t);showToast.t=setTimeout(()=>toast.style.display='none',3000);
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+  const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+  let move=new THREE.Vector3();
+  if(keys.KeyW||keys.ArrowUp)move.add(forward);
+  if(keys.KeyS||keys.ArrowDown)move.sub(forward);
+  if(keys.KeyD||keys.ArrowRight)move.add(right);
+  if(keys.KeyA||keys.ArrowLeft)move.sub(right);
+  if(move.lengthSq()>0){
+    move.normalize().multiplyScalar((keys.ShiftLeft?9:5)*0.016);
+    camera.position.add(move);
+  }
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-43,43);
+  camera.position.z=THREE.MathUtils.clamp(camera.position.z,-49,6);
+  camera.position.y=1.7;
+
+  nearest=null;let min=5.2;
+  for(const g of gates){
+    const d=Math.hypot(camera.position.x-g.center.x,camera.position.z-g.center.z);
+    if(d<min){min=d;nearest=g;}
+  }
+  prompt.style.display=nearest?'block':'none';
+  if(nearest)prompt.textContent='Nhấn E để vào phòng HSK '+nearest.index;
+  particles.rotation.y+=0.0005;
+  renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
